@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>吃啥呢？随机选一个</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #ffeaa7 0%, #fab1a0 100%);
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .container {
+    background: #fff;
+    border-radius: 20px;
+    padding: 28px 24px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+    max-width: 440px;
+    margin: 0 auto;
+  }
+  h1 { font-size: 26px; color: #2d3436; margin-bottom: 4px; text-align: center; }
+  .subtitle { color: #636e72; font-size: 13px; margin-bottom: 20px; text-align: center; }
+
+  .buttons { display: flex; gap: 10px; margin-bottom: 16px; }
+  .btn-main {
+    flex: 1; font-size: 17px; font-weight: 600; padding: 14px 16px;
+    border: none; border-radius: 12px; cursor: pointer; color: #fff; transition: all 0.2s;
+  }
+  .btn-main:active { transform: scale(0.97); }
+  .btn-light { background: #74b9ff; }
+  .btn-spicy { background: #ff7675; }
+
+  .result {
+    min-height: 110px;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    background: #f8f9fa; border-radius: 12px; padding: 18px; margin-bottom: 12px;
+    font-size: 30px; font-weight: 700; color: #2d3436;
+  }
+  .result.show { animation: pop 0.4s ease; }
+  @keyframes pop {
+    0% { transform: scale(0.8); opacity: 0; }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .tag {
+    display: inline-block; font-size: 12px; padding: 3px 10px;
+    border-radius: 10px; margin-top: 6px; color: #fff;
+  }
+  .tag-light { background: #74b9ff; }
+  .tag-spicy { background: #ff7675; }
+  .tag-custom { background: #a29bfe; }
+
+  .btn-row {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 8px;
+  }
+  .btn-mini {
+    font-size: 13px; padding: 8px 12px; border: 1px solid #dfe6e9;
+    background: #fff; color: #636e72; border-radius: 8px; cursor: pointer; transition: all 0.15s;
+  }
+  .btn-mini:hover { background: #f8f9fa; }
+  .btn-mini.danger { color: #d63031; border-color: #fab1a0; }
+  .btn-mini.danger:hover { background: #ffeaa7; }
+  .btn-mini.primary { color: #74b9ff; border-color: #74b9ff; }
+  .btn-mini.primary:hover { background: #dff1ff; }
+
+  /* 工具栏：添加 + 下拉 */
+  .toolbar {
+    display: flex; gap: 8px; margin-top: 14px;
+  }
+  .btn-tool {
+    flex: 1; font-size: 13px; padding: 10px;
+    border: 1px solid #dfe6e9; background: #fafbfc; color: #636e72;
+    border-radius: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .btn-tool:hover { background: #f1f2f6; }
+  .btn-tool.add { color: #a29bfe; border-color: #a29bfe; }
+  .btn-tool.add:hover { background: #f0efff; }
+
+  /* ====== 下拉折叠 ====== */
+  .dropdown {
+    margin-top: 14px; border-top: 1px solid #f1f2f6;
+  }
+  .dropdown-header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 4px; cursor: pointer; user-select: none;
+    color: #636e72; font-size: 13px;
+  }
+  .dropdown-header:hover { color: #2d3436; }
+  .dropdown-header .arrow { font-size: 11px; transition: transform 0.25s; color: #b2bec3; }
+  .dropdown.open .dropdown-header .arrow { transform: rotate(180deg); }
+  .dropdown-body { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+  .dropdown.open .dropdown-body { max-height: 800px; }
+  .dropdown-inner { padding-bottom: 14px; }
+  .section { margin-bottom: 14px; }
+  .section:last-child { margin-bottom: 0; }
+  .section-title {
+    font-size: 12px; color: #636e72; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .list { display: flex; flex-wrap: wrap; gap: 5px; max-height: 110px; overflow-y: auto; }
+  .list-empty { font-size: 12px; color: #b2bec3; text-align: center; padding: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 3px; font-size: 12px;
+    padding: 4px 9px; background: #f1f2f6; border-radius: 10px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .chip:hover { background: #dfe6e9; }
+  .chip.black { background: #ffeaa7; color: #d63031; }
+  .chip.fav { background: #74b9ff; color: #fff; }
+  .chip.custom { background: #e0dffd; color: #6c5ce7; }
+  .chip .x { font-size: 10px; opacity: 0.6; }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; padding: 5px 8px; background: #f8f9fa;
+    border-radius: 5px; margin-bottom: 3px;
+  }
+  .history-time { color: #b2bec3; font-size: 11px; }
+  .clear-link { font-size: 11px; color: #74b9ff; cursor: pointer; }
+  .clear-link:hover { text-decoration: underline; }
+  .clear-link.active { color: #d63031; font-weight: 600; }
+
+  /* ====== 弹窗（添加食物） ====== */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .modal-mask.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: 16px; padding: 24px; max-width: 360px; width: 100%;
+    animation: pop 0.3s ease;
+  }
+  .modal h2 { font-size: 18px; color: #2d3436; margin-bottom: 16px; text-align: center; }
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 12px; color: #636e72; margin-bottom: 5px; }
+  .form-row input, .form-row select {
+    width: 100%; padding: 10px 12px; font-size: 14px; border: 1px solid #dfe6e9;
+    border-radius: 8px; outline: none; font-family: inherit;
+  }
+  .form-row input:focus, .form-row select:focus { border-color: #a29bfe; }
+  .modal-btns { display: flex; gap: 8px; margin-top: 18px; }
+  .modal-btns button {
+    flex: 1; padding: 10px; font-size: 14px; border: none; border-radius: 8px; cursor: pointer; font-family: inherit;
+  }
+  .btn-cancel { background: #f1f2f6; color: #636e72; }
+  .btn-save { background: #a29bfe; color: #fff; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 30px; left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: #2d3436; color: #fff; padding: 10px 20px;
+    border-radius: 20px; font-size: 14px; opacity: 0;
+    transition: all 0.3s; pointer-events: none; z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>🍜 吃啥呢？</h1>
+    <p class="subtitle">选口味，随机抽一个</p>
+
+    <div class="buttons">
+      <button class="btn-main btn-light" onclick="pick('light')">🥗 清淡</button>
+      <button class="btn-main btn-spicy" onclick="pick('spicy')">🌶️ 刺激</button>
+    </div>
+
+    <div class="result" id="result">
+      <span style="color:#b2bec3;font-size:16px;font-weight:400">点上面按钮开始</span>
+    </div>
+
+    <div class="btn-row" id="actionRow" style="display:none">
+      <button class="btn-mini" onclick="pickAgain()">🔄 换一个</button>
+      <button class="btn-mini" onclick="shareResult()">📤 分享</button>
+      <button class="btn-mini" onclick="toggleFav()">⭐ 收藏</button>
+      <button class="btn-mini danger" onclick="blacklistCurrent()">🚫 拉黑</button>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn-tool add" onclick="openAddModal()">➕ 添加食物</button>
+      <button class="btn-tool" onclick="toggleDropdown()">📂 收藏 · 黑名单 · 历史 ▼</button>
+    </div>
+
+    <!-- 下拉折叠 -->
+    <div class="dropdown" id="dropdown">
+      <div class="dropdown-body">
+        <div class="dropdown-inner">
+
+          <div class="section">
+            <div class="section-title">
+              <span>⭐ 我的收藏 (<span id="favCount">0</span>)</span>
+              <span class="clear-link" id="favFilter" onclick="event.stopPropagation();toggleFavFilter()">仅抽收藏</span>
+            </div>
+            <div class="list" id="favList"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">
+              <span>🚫 黑名单 (<span id="blackCount">0</span>)</span>
+              <span class="clear-link" onclick="event.stopPropagation();clearBlacklist()">清空</span>
+            </div>
+            <div class="list" id="blackList"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-title">
+              <span>📜 最近 5 次</span>
+              <span class="clear-link" onclick="event.stopPropagation();clearHistory()">清空</span>
+            </div>
+            <div id="historyList"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加食物弹窗 -->
+  <div class="modal-mask" id="addModal" onclick="if(event.target===this)closeAddModal()">
+    <div class="modal">
+      <h2>➕ 添加食物</h2>
+      <div class="form-row">
+        <label>食物名称</label>
+        <input type="text" id="addName" placeholder="例：烤冷面" maxlength="20">
+      </div>
+      <div class="form-row">
+        <label>口味分类</label>
+        <select id="addCat">
+          <option value="light">🥗 清淡</option>
+          <option value="spicy">🌶️ 刺激</option>
+        </select>
+      </div>
+      <div class="modal-btns">
+        <button class="btn-cancel" onclick="closeAddModal()">取消</button>
+        <button class="btn-save" onclick="saveNewFood()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+  // ====== 数据池 ======
+  const light = [
+    "鸡蛋灌饼","手抓饼","肉夹馍","手抓饭","卤肉饭","菠萝包","双皮奶","热干面（不辣）",
+    "烧腊饭","凉皮（麻酱版）","凉面","酸梅汤","凉茶","珍珠奶茶","柠檬水",
+    "冰糖葫芦","糖画","棉花糖","糖葫芦","蛋挞","烤生蚝（蒜蓉）","烤扇贝",
+    "烤红薯","烤玉米","炒冰","炒酸奶","煎饼果子（原味）","凉皮（麻酱）",
+    "烤冷面（酸甜）","车轮饼（甜）","鸡蛋仔（原味）"
+  ];
+  const spicy = [
+    "臭豆腐（辣）","螺蛳粉","麻辣烫","冒菜","酸辣粉","麻辣小龙虾","钵钵鸡","重庆小面",
+    "凉皮（辣油版）","烤羊肉串","烤韭菜","烤茄子","烤豆角","烤猪蹄","炸鸡柳",
+    "炸薯条","炸藕片","炸臭豆腐","章鱼小丸子","鸡蛋汉堡","大肠包小肠","鸡排",
+    "炒米粉","炒河粉","炒田螺","炒饭","锅盔","碗仔翅","牛杂","鱼蛋（辣）",
+    "蚵仔煎","棺材板","烤面筋","烤馕","烤包子","油馓子","烤冷面","生煎包",
+    "小笼包","葱油饼","煎饼果子（辣）","凉皮（辣油）","烤冷面（辣）",
+    "车轮饼（咸）","鸡蛋仔（加料）","糖葫芦（山楂）","烤红薯（芝士）"
+  ];
+
+  // 自定义池（用户添加的）
+  let custom = { light: [], spicy: [] };
+
+  // ====== 状态 ======
+  let currentCat = null;
+  let currentItem = null;
+  let favOnly = false;
+  const STORE_KEY = 'chishane_v3';
+
+  // ====== 持久化 ======
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY)) ||
+        {fav:[], black:[], history:[], custom:{light:[],spicy:[]}};
+      if (!s.custom) s.custom = {light:[],spicy:[]};
+      return s;
+    } catch (e) {
+      return {fav:[], black:[], history:[], custom:{light:[],spicy:[]}};
+    }
+  }
+  function save(s) { localStorage.setItem(STORE_KEY, JSON.stringify(s)); }
+  let store = load();
+  custom = store.custom;
+
+  // ====== Toast ======
+  let toastTimer;
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  // ====== 抽签 ======
+  function pick(category) {
+    currentCat = category;
+    let pool = [...(category === 'light' ? light : spicy), ...custom[category]];
+
+    if (favOnly) {
+      pool = pool.filter(x => store.fav.includes(x));
+      if (pool.length === 0) { toast('收藏是空的'); return; }
+    }
+    const candidates = pool.filter(x => !store.black.includes(x));
+    if (candidates.length === 0) { toast('这个池子被你拉黑完了'); return; }
+
+    currentItem = candidates[Math.floor(Math.random() * candidates.length)];
+    const isCustom = custom[category].includes(currentItem);
+
+    store.history.unshift({item: currentItem, cat: category, t: Date.now(), custom: isCustom});
+    if (store.history.length > 5) store.history = store.history.slice(0, 5);
+    save(store);
+
+    render();
+    const result = document.getElementById('result');
+    result.classList.remove('show');
+    void result.offsetWidth;
+    result.classList.add('show');
+    document.getElementById('actionRow').style.display = 'flex';
+  }
+  function pickAgain() { if (currentCat) pick(currentCat); }
+
+  // ====== 收藏 / 黑名单 ======
+  function toggleFav() {
+    if (!currentItem) return;
+    const i = store.fav.indexOf(currentItem);
+    if (i >= 0) { store.fav.splice(i, 1); toast('已取消收藏'); }
+    else { store.fav.push(currentItem); toast('已收藏 ⭐'); }
+    save(store); render();
+  }
+  function blacklistCurrent() {
+    if (!currentItem) return;
+    const i = store.black.indexOf(currentItem);
+    if (i >= 0) { store.black.splice(i, 1); toast('已解除拉黑'); }
+    else { store.black.push(currentItem); toast('已加入黑名单 🚫'); }
+    save(store); render();
+  }
+  function removeFav(item) { store.fav = store.fav.filter(x => x !== item); save(store); render(); }
+  function removeBlack(item) { store.black = store.black.filter(x => x !== item); save(store); render(); }
+  function clearBlacklist() { if (store.black.length === 0) return; if (confirm('确定清空黑名单？')) { store.black = []; save(store); render(); } }
+  function clearHistory() { if (store.history.length === 0) return; if (confirm('确定清空历史？')) { store.history = []; save(store); render(); } }
+  function toggleFavFilter() {
+    favOnly = !favOnly;
+    const el = document.getElementById('favFilter');
+    el.textContent = favOnly ? '✓ 仅抽收藏' : '仅抽收藏';
+    el.classList.toggle('active', favOnly);
+    toast(favOnly ? '已开启：只抽收藏' : '已关闭：全池抽');
+  }
+
+  // ====== 分享 ======
+  function shareResult() {
+    if (!currentItem) return;
+    const text = `今天吃【${currentItem}】，由「吃啥呢」小程序钦定 🎲`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => toast('已复制到剪贴板'), () => fallbackCopy(text));
+    } else { fallbackCopy(text); }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('已复制'); } catch (e) { toast('复制失败'); }
+    document.body.removeChild(ta);
+  }
+
+  // ====== 添加食物弹窗 ======
+  function openAddModal() {
+    document.getElementById('addName').value = '';
+    document.getElementById('addCat').value = 'light';
+    document.getElementById('addModal').classList.add('show');
+    setTimeout(() => document.getElementById('addName').focus(), 100);
+  }
+  function closeAddModal() {
+    document.getElementById('addModal').classList.remove('show');
+  }
+  function saveNewFood() {
+    const name = document.getElementById('addName').value.trim();
+    const cat = document.getElementById('addCat').value;
+    if (!name) { toast('请输入食物名称'); return; }
+    if (name.length > 20) { toast('名称太长（限 20 字）'); return; }
+    // 检查重复
+    const allPool = [...(cat === 'light' ? light : spicy), ...custom[cat]];
+    if (allPool.includes(name)) {
+      toast('这个食物已存在了');
+      return;
+    }
+    custom[cat].push(name);
+    store.custom = custom;
+    save(store);
+    closeAddModal();
+    toast(`已添加「${name}」到${cat === 'light' ? '清淡' : '刺激'}池`);
+  }
+  function removeCustom(name, cat) {
+    custom[cat] = custom[cat].filter(x => x !== name);
+    store.custom = custom;
+    save(store);
+    render();
+    toast('已删除');
+  }
+
+  // ====== 渲染 ======
+  function esc(s) { return String(s).replace(/'/g, "\\'"); }
+  function fmtTime(ts) {
+    const d = new Date(ts);
+    const now = new Date();
+    const diff = (now - d) / 1000;
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff/60) + ' 分钟前';
+    if (diff < 86400) return Math.floor(diff/3600) + ' 小时前';
+    return (d.getMonth()+1) + '-' + d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2,'0');
+  }
+  function toggleDropdown() { document.getElementById('dropdown').classList.toggle('open'); }
+
+  function render() {
+    // 结果区
+    const result = document.getElementById('result');
+    if (currentItem) {
+      const isCustom = custom[currentCat].includes(currentItem);
+      result.innerHTML = currentItem +
+        '<br><span class="tag ' + (isCustom ? 'tag-custom' : (currentCat === 'light' ? 'tag-light' : 'tag-spicy')) + '">' +
+        (isCustom ? '✨ 自定义' : (currentCat === 'light' ? '🥗 清淡' : '🌶️ 刺激')) + '</span>';
+    }
+
+    // 收藏
+    document.getElementById('favCount').textContent = store.fav.length;
+    const favList = document.getElementById('favList');
+    favList.innerHTML = store.fav.length === 0
+      ? '<div class="list-empty">还没收藏</div>'
+      : store.fav.map(x => '<span class="chip fav" onclick="removeFav(\'' + esc(x) + '\')">' + x + ' <span class="x">×</span></span>').join('');
+
+    // 黑名单
+    document.getElementById('blackCount').textContent = store.black.length;
+    const blackList = document.getElementById('blackList');
+    blackList.innerHTML = store.black.length === 0
+      ? '<div class="list-empty">空着说明你什么都吃 😋</div>'
+      : store.black.map(x => '<span class="chip black" onclick="removeBlack(\'' + esc(x) + '\')">' + x + ' <span class="x">×</span></span>').join('');
+
+    // 历史
+    const histList = document.getElementById('historyList');
+    histList.innerHTML = store.history.length === 0
+      ? '<div class="list-empty">还没抽过</div>'
+      : store.history.map(h => '<div class="history-item"><span>' + h.item + '</span><span class="history-time">' + fmtTime(h.t) + '</span></div>').join('');
+
+    // 自定义食物（嵌在下拉底部，不增加 section 数量以保持简洁）
+    if (custom.light.length > 0 || custom.spicy.length > 0) {
+      let html = '<div class="section"><div class="section-title"><span>✨ 我的自定义 (' +
+        (custom.light.length + custom.spicy.length) + ')</span></div><div class="list">';
+      custom.light.forEach(x => {
+        html += '<span class="chip custom" onclick="removeCustom(\'' + esc(x) + '\', \'light\')">' + x + ' <span class="x">×</span></span>';
+      });
+      custom.spicy.forEach(x => {
+        html += '<span class="chip custom" onclick="removeCustom(\'' + esc(x) + '\', \'spicy\')">' + x + ' <span class="x">×</span></span>';
+      });
+      html += '</div></div>';
+      // 追加到 dropdown-inner 末尾
+      const inner = document.querySelector('.dropdown-inner');
+      // 先移除旧的 custom 区
+      const old = inner.querySelector('.custom-section');
+      if (old) old.remove();
+      const div = document.createElement('div');
+      div.className = 'custom-section';
+      div.innerHTML = html;
+      inner.appendChild(div);
+    } else {
+      const old = document.querySelector('.custom-section');
+      if (old) old.remove();
+    }
+  }
+
+  render();
+
+  // 回车提交
+  document.getElementById('addName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') saveNewFood();
+  });
+</script>
+</body>
+</html>
